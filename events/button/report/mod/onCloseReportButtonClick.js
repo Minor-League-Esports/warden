@@ -1,11 +1,20 @@
 const log4js = require('log4js');
 const logger = log4js.getLogger('onCloseReportButtonClick');
-const { logLevel } = require('../../../../config.json');
+const { logLevel, opsGuild } = require('../../../../config.json');
 logger.level = logLevel;
+const { MessageFlags } = require('discord.js');
 
 const { generateCloseReportConfirmationButtons } = require('../../../../util/builders/ButtonFunctions');
 
 async function handleCloseReportButtonClick(interaction) {
+	// Force usage of staff server
+	if (interaction.guild.id != opsGuild) {
+		await interaction.reply({
+			content: 'This can only be run from the MLE Staff server',
+			flags: MessageFlags.Ephemeral,
+		});
+		return;
+	}
 	const buttonId = interaction.customId;
 	const [, dbId] = buttonId.split(':');
 	await interaction.deferReply();

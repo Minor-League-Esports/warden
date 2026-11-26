@@ -1,6 +1,7 @@
 const log4js = require('log4js');
 const logger = log4js.getLogger('onWarnConfirmButtonClick');
-const { logLevel, directorRoleId } = require('../../../config.json');
+const { logLevel, directorRoleId, opsGuild } = require('../../../config.json');
+const { MessageFlags } = require('discord.js');
 logger.level = logLevel;
 
 const { EmbedBuilder } = require('discord.js');
@@ -8,6 +9,14 @@ const { generateBanApprovalButtons } = require('../../../util/builders/ButtonFun
 const { describeAction } = require('../../../util/UtilFunctions');
 
 async function handleWarnConfirmButtonClick(interaction) {
+	// Force usage of staff server
+	if (interaction.guild.id != opsGuild) {
+		await interaction.reply({
+			content: 'This can only be run from the MLE Staff server',
+			flags: MessageFlags.Ephemeral,
+		});
+		return;
+	}
 	const buttonId = interaction.customId;
 	const [, dbId, moderatorId, recommendedAction, caseId] = buttonId.split(':');
 

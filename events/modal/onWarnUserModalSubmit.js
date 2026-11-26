@@ -1,6 +1,7 @@
 const log4js = require('log4js');
-const logger = log4js.getLogger('onWarnModalSubmit');
-const { logLevel, mainGuild } = require('../../config.json');
+const logger = log4js.getLogger('onWarnUserModalSubmit');
+const { logLevel, mainGuild, opsGuild } = require('../../config.json');
+const { MessageFlags } = require('discord.js');
 logger.level = logLevel;
 
 const { calculateCurrentPoints } = require('../../util/UtilFunctions');
@@ -8,6 +9,14 @@ const { generateWarnConfirmationEmbed } = require('../../util/builders/EmbedFunc
 const { generateWarnConfirmationButtons } = require('../../util/builders/ButtonFunctions');
 
 async function handleWarnUserModalSubmit(interaction) {
+	// Force usage of staff server
+	if (interaction.guild.id != opsGuild) {
+		await interaction.reply({
+			content: 'This can only be run from the MLE Staff server',
+			flags: MessageFlags.Ephemeral,
+		});
+		return;
+	}
 	await interaction.deferReply();
 
 	const [, dbId, caseId] = interaction.customId.split(':');

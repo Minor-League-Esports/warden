@@ -1,12 +1,19 @@
 const log4js = require('log4js');
 const logger = log4js.getLogger('onConfirmCloseCaseButtonClick');
-const { logLevel } = require('../../../config.json');
-logger.level = logLevel;
-
+const { logLevel, opsGuild } = require('../../../config.json');
 const { MessageFlags } = require('discord.js');
+logger.level = logLevel;
 const { closeCase, closeCaseThread } = require('../../../util/message/CaseMessageFunctions');
 
 async function handleConfirmCloseCaseButtonClick(interaction) {
+	// Force usage of staff server
+	if (interaction.guild.id != opsGuild) {
+		await interaction.reply({
+			content: 'This can only be run from the MLE Staff server',
+			flags: MessageFlags.Ephemeral,
+		});
+		return;
+	}
 	const buttonId = interaction.customId;
 	const [, dbId, userId] = buttonId.split(':');
 	if (interaction.user.id !== userId) {

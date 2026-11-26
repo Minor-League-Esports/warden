@@ -1,6 +1,7 @@
 const log4js = require('log4js');
 const logger = log4js.getLogger('onOverrideWarnModalSubmit');
-const { logLevel } = require('../../config.json');
+const { logLevel, opsGuild } = require('../../config.json');
+const { MessageFlags } = require('discord.js');
 logger.level = logLevel;
 
 const { EmbedBuilder } = require('discord.js');
@@ -8,6 +9,14 @@ const { generateWarnConfirmationButtons } = require('../../util/builders/ButtonF
 const { describeAction } = require('../../util/UtilFunctions');
 
 async function handleOverrideWarnModalSubmit(interaction) {
+	// Force usage of staff server
+	if (interaction.guild.id != opsGuild) {
+		await interaction.reply({
+			content: 'This can only be run from the MLE Staff server',
+			flags: MessageFlags.Ephemeral,
+		});
+		return;
+	}
 	const buttonId = interaction.customId;
 	const [, dbId, moderatorId, caseId] = buttonId.split(':');
 	const action = parseOverrideAction(interaction.fields.getTextInputValue('punishments'));
