@@ -89,20 +89,36 @@ class PunishmentExecutor {
 		try {
 			const user = await this._discordClient.users.fetch(userDiscordId);
 			const userEmbed = warning.generateUserEmbed();
-			const fmDiscordId =
-				await globalThis.sprocketDatasetParser.getPlayerFranchiseManagerDiscordIdByDiscordId(userDiscordId);
-			const fmName = await globalThis.sprocketDatasetParser.getMemberNameByDiscordId(fmDiscordId);
 			await user.send({ embeds: [userEmbed] });
-			if (fmDiscordId) {
-				const fmUser = await this._discordClient.users.fetch(fmDiscordId);
-				const fmEmbed = EmbedBuilder.from(userEmbed)
-					.setTitle(`Franchise Manager Notice: ${userEmbed.title}`)
-					.setDescription(
-						`This is to notify you that your franchise member, ${userName}, has been issued a warning.\n\n` +
-							userEmbed.description,
-					);
-				await fmUser.send({ embeds: [fmEmbed] });
-				await globalThis.caseLogger.logWarn(warning, true, fmName);
+			const managerEmbed = EmbedBuilder.from(userEmbed)
+				.setTitle(`MLE Moderation Notice`)
+				.setDescription(
+					`This is to notify you that your franchise member, ${userName}, has been issued a warning by MLE Moderation.`,
+				);
+			const playerFranchise = await globalThis.sprocketDatasetParser.getPlayerFranchisesByDiscordId(userDiscordId);
+			logger.debug(playerFranchise);
+			const playerManagers = await globalThis.sprocketDatasetParser.getPlayerManagersByDiscordId(userDiscordId);
+			logger.debug(playerManagers);
+			const managerNames = [];
+			for (const managerId of playerManagers) {
+				const managerName = managerId
+					? await globalThis.sprocketDatasetParser.getPlayerNameByDiscordId(managerId)
+					: 'N/A';
+
+				if (managerId) {
+					const managerUser = await this._discordClient.users.fetch(managerId);
+
+					try {
+						await managerUser.send({ embeds: [managerEmbed] });
+						managerNames.push(managerName);
+					} catch (managerError) {
+						logger.warn(`Error sending warning to manager ${managerName} (${managerId}): ${managerError}`);
+					}
+				}
+			}
+			// Log the managers notified
+			if (managerNames.length) {
+				await globalThis.caseLogger.logWarn(warning, true, managerNames.join(', '));
 			} else {
 				await globalThis.caseLogger.logWarn(warning, true, 'N/A');
 			}

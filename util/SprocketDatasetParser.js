@@ -14,6 +14,9 @@ class SprocketDatasetParser {
 			this._playersUrl = path.join(localDir, 'players.csv');
 			this._membersUrl = path.join(localDir, 'members.csv');
 		}
+		logger.debug(
+			`Initialized SprocketDatasetParser with players URL: ${this._playersUrl} and members URL: ${this._membersUrl}`,
+		);
 		this._remoteManager = remoteManager;
 		this._logger = remoteManager._logger;
 		this._cacheTtlMs = 60 * 60 * 1000;
@@ -130,43 +133,59 @@ class SprocketDatasetParser {
 		return this.parseCsv(this._membersUrl);
 	}
 
-	async getMemberNameByDiscordId(discordId) {
-		const membersData = await this.getMembersData();
-		const member = membersData.find((m) => m.discord_id === discordId);
-		return member ? member.name : null;
+	async getPlayerNameByDiscordId(discordId) {
+		const playersData = await this.getPlayersData();
+		const player = playersData.find((p) => p.discord_id === discordId);
+		return player ? player.name : null;
 	}
 
-	async getPlayerFranchiseByMemberName(memberName) {
+	async getPlayerFranchisesByDiscordId(discordId) {
 		const playersData = await this.getPlayersData();
-		const player = playersData.find((p) => p.name === memberName);
+		// Player can be in multiple games with different franchises
+		// This will return a list of player objects
+		const players = playersData.filter((p) => p.discord_id === discordId);
+		logger.debug(`Found ${players.length} player entries for Discord ID ${discordId}: `, players);
 		// Only return franchise if in known list
 		// We don't want "FMs" from FA, RFA, PEND, etc
-		return player ? (this._franchiseList.includes(player.franchise) ? player.franchise : null) : null;
+		// Return an array of franchises the player is in, mapped to the game
+		return players.length
+			? players
+					.map((p) => (this._franchiseList.includes(p.franchise) ? [p.franchise, p.game_title] : null))
+					.filter(Boolean)
+			: [];
 	}
 
-	async getFranchiseManagerNameByFranchise(franchise) {
+	async getFranchiseLeadersByFranchiseAndGame(franchise, gameTitle) {
 		const playersData = await this.getPlayersData();
-		const manager = playersData.find(
-			(p) => p.franchise === franchise && p['Franchise Staff Position'] === 'Franchise Manager',
+		// Get all managers (FMs and GMs) for the given franchise
+		const manager = playersData.filter(
+			(p) =>
+				p.franchise === franchise &&
+				p.game_title === gameTitle &&
+				(p['Franchise Staff Position'] === 'Franchise Manager' || p['Franchise Staff Position'] === 'General Manager'),
 		);
-		return manager ? manager.name : null;
+		// Return the Discord IDs of the managers for the given franchise and game title combination
+		return manager.length ? manager.map((m) => m.discord_id) : [];
 	}
 
-	async getMemberDiscordIdByName(memberName) {
-		const membersData = await this.getMembersData();
-		const member = membersData.find((m) => m.name === memberName);
-		return member ? member.discord_id : null;
-	}
-
-	async getPlayerFranchiseManagerDiscordIdByDiscordId(playerDiscordId) {
-		const memberName = await this.getMemberNameByDiscordId(playerDiscordId);
-		if (!memberName) return null;
-		const franchise = await this.getPlayerFranchiseByMemberName(memberName);
-		if (!franchise) return null;
-		const managerName = await this.getFranchiseManagerNameByFranchise(franchise);
-		if (!managerName) return null;
-		const managerDiscordId = await this.getMemberDiscordIdByName(managerName);
-		return managerDiscordId;
+	async getPlayerManagersByDiscordId(playerDiscordId) {
+		const managers = [];
+		// Get the list of franchises the player is in along with the game titles
+		const franchises = await this.getPlayerFranchisesByDiscordId(playerDiscordId);
+		// Iterate over each franchise and game title combination
+		for (const [franchise, gameTitle] of franchises) {
+			// Get the FMs and GMs for the current franchise and game title combination
+			const managerIds = await this.getFranchiseLeadersByFranchiseAndGame(franchise, gameTitle);
+			for (const managerDiscordId of managerIds) {
+				if (managerDiscordId) {
+					// Add the manager's Discord ID to the list of managers for the player
+					managers.push(managerDiscordId);
+				}
+			}
+		}
+		// Remove duplicate manager Discord IDs
+		const uniqueManagers = [...new Set(managers)];
+		return uniqueManagers;
 	}
 }
 

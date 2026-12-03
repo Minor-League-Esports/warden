@@ -327,3 +327,5 @@ data/
 config.json
 config-local.json
 config-prod.json
+members.csv
+players.csv
