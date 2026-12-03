@@ -1,6 +1,6 @@
 const log4js = require('log4js');
 const logger = log4js.getLogger('onClientReady');
-const { logLevel, opsLogChannelId, caseLogChannelId, caseChannelId } = require('../config.json');
+const { logLevel, opsLogChannelId, caseLogChannelId, caseChannelId, leagueOpsChannelId } = require('../config.json');
 logger.level = logLevel;
 
 const { Events } = require('discord.js');
@@ -58,6 +58,7 @@ module.exports = {
 			const caseChannel = await client.channels.fetch(caseChannelId);
 			globalThis.caseChannel = caseChannel;
 			await discordLogger.logMessage('Case Logger initialized');
+			globalThis.leagueOpsChannel = await client.channels.fetch(leagueOpsChannelId);
 		} catch (error) {
 			logger.error('Failed to initialize CaseLogger', error);
 			await gracefulExit(discordLogger, 'FATAL: Case Logger failed to initialize!');

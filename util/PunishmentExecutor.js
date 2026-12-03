@@ -1,6 +1,6 @@
 const log4js = require('log4js');
 const logger = log4js.getLogger('PunishmentExecutor');
-const { logLevel, guildList } = require('../config.json');
+const { logLevel, guildList, leagueOpsRoleId } = require('../config.json');
 logger.level = logLevel;
 
 const { EmbedBuilder, PermissionFlagsBits } = require('discord.js');
@@ -63,8 +63,17 @@ class PunishmentExecutor {
 			}
 
 			// Now execute all punishments
+			const caughtErrors = [];
 			for (const punishment of punishments) {
 				if (punishment.getType() === 'suspension') {
+					await globalThis.leagueOpsChannel.send(
+						[
+							`<@&${leagueOpsRoleId}> MLE Moderation has issued a suspension.`,
+							`User ${subjectUser.getUserName()} (Discord ID ${subjectUser.getDiscordId()}, MLE ID ${subjectUser.getMleId()}) has been suspended for ${punishment.getDuration()} week(s).`,
+							'This suspension should go into effect the Monday following this notice.',
+						].join('\n'),
+					);
+
 					// Warden can't execute suspensions yet
 					continue;
 				}
@@ -74,8 +83,13 @@ class PunishmentExecutor {
 					logger.error(
 						`Error executing punishment ID ${punishment.getPunishmentId()} for user ID ${dbUserId}: ${punishmentError}`,
 					);
-					throw punishmentError;
+					caughtErrors.push(punishmentError);
 				}
+			}
+			if (caughtErrors.length > 0) {
+				throw new Error(
+					`Encountered errors while executing punishments: ${caughtErrors.map((e) => e.message).join('; ')}`,
+				);
 			}
 		} catch (error) {
 			logger.error(`Error executing punishment for user ID ${dbUserId}: ${error}`);
@@ -89,20 +103,36 @@ class PunishmentExecutor {
 		try {
 			const user = await this._discordClient.users.fetch(userDiscordId);
 			const userEmbed = warning.generateUserEmbed();
-			const fmDiscordId =
-				await globalThis.sprocketDatasetParser.getPlayerFranchiseManagerDiscordIdByDiscordId(userDiscordId);
-			const fmName = await globalThis.sprocketDatasetParser.getMemberNameByDiscordId(fmDiscordId);
 			await user.send({ embeds: [userEmbed] });
-			if (fmDiscordId) {
-				const fmUser = await this._discordClient.users.fetch(fmDiscordId);
-				const fmEmbed = EmbedBuilder.from(userEmbed)
-					.setTitle(`Franchise Manager Notice: ${userEmbed.title}`)
-					.setDescription(
-						`This is to notify you that your franchise member, ${userName}, has been issued a warning.\n\n` +
-							userEmbed.description,
-					);
-				await fmUser.send({ embeds: [fmEmbed] });
-				await globalThis.caseLogger.logWarn(warning, true, fmName);
+			const managerEmbed = EmbedBuilder.from(userEmbed)
+				.setTitle(`MLE Moderation Notice`)
+				.setDescription(
+					`This is to notify you that your franchise member, ${userName}, has been issued a warning by MLE Moderation.`,
+				);
+			const playerFranchise = await globalThis.sprocketDatasetParser.getPlayerFranchisesByDiscordId(userDiscordId);
+			logger.debug(playerFranchise);
+			const playerManagers = await globalThis.sprocketDatasetParser.getPlayerManagersByDiscordId(userDiscordId);
+			logger.debug(playerManagers);
+			const managerNames = [];
+			for (const managerId of playerManagers) {
+				const managerName = managerId
+					? await globalThis.sprocketDatasetParser.getPlayerNameByDiscordId(managerId)
+					: 'N/A';
+
+				if (managerId) {
+					const managerUser = await this._discordClient.users.fetch(managerId);
+
+					try {
+						await managerUser.send({ embeds: [managerEmbed] });
+						managerNames.push(managerName);
+					} catch (managerError) {
+						logger.warn(`Error sending warning to manager ${managerName} (${managerId}): ${managerError}`);
+					}
+				}
+			}
+			// Log the managers notified
+			if (managerNames.length) {
+				await globalThis.caseLogger.logWarn(warning, true, managerNames.join(', '));
 			} else {
 				await globalThis.caseLogger.logWarn(warning, true, 'N/A');
 			}

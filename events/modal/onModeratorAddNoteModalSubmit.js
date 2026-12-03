@@ -1,12 +1,21 @@
 const log4js = require('log4js');
 const logger = log4js.getLogger('onModeratorAddNoteModalSubmit');
-const { logLevel } = require('../../config.json');
+const { logLevel, opsGuild } = require('../../config.json');
+const { MessageFlags } = require('discord.js');
 logger.level = logLevel;
 
 const { refreshReportMessage } = require('../../util/message/ReportMessageFunctions');
 const { refreshCaseMessage } = require('../../util/message/CaseMessageFunctions');
 
 async function handleModeratorAddNoteModalSubmit(interaction) {
+	// Force usage of staff server
+	if (interaction.guild.id != opsGuild) {
+		await interaction.reply({
+			content: 'This can only be run from the MLE Staff server',
+			flags: MessageFlags.Ephemeral,
+		});
+		return;
+	}
 	const modalId = interaction.customId;
 
 	await interaction.deferReply();

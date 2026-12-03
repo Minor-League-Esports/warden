@@ -1,6 +1,6 @@
 const log4js = require('log4js');
 const logger = log4js.getLogger('onConfirmMergeUsersButtonClick');
-const { logLevel } = require('../../../config.json');
+const { logLevel, opsGuild } = require('../../../config.json');
 logger.level = logLevel;
 
 const { MessageFlags } = require('discord.js');
@@ -8,6 +8,14 @@ const { refreshCaseMessage } = require('../../../util/message/CaseMessageFunctio
 const { refreshReportMessage } = require('../../../util/message/ReportMessageFunctions');
 
 async function handleConfirmMergeUsersButtonClick(interaction) {
+	// Force usage of staff server
+	if (interaction.guild.id != opsGuild) {
+		await interaction.reply({
+			content: 'This can only be run from the MLE Staff server',
+			flags: MessageFlags.Ephemeral,
+		});
+		return;
+	}
 	const [, sourceId, targetId, userId] = interaction.customId.split(':');
 	if (interaction.user.id !== userId) {
 		await interaction.reply({

@@ -109,6 +109,19 @@ async function handleConfirmReportSubmissionButtonClick(interaction) {
 			logger.debug(`Updated case retrieved`);
 			logger.debug(updatedCase);
 			await attachReportToCaseThread(report, updatedCase);
+			if (isUnmatched) {
+				// Fetch the case thread
+				const caseThread = await globalThis.discordClient.channels.fetch(
+					caseObj.getCaseThreadLink().slice(caseObj.getCaseThreadLink().lastIndexOf('/') + 1),
+				);
+				if (!caseThread) {
+					logger.warn(`Failed to fetch case thread for link: ${caseObj.getCaseThreadLink()}`);
+					throw new Error(`Failed to fetch case thread for link: ${caseObj.getCaseThreadLink()}`);
+				}
+				await caseThread.send({
+					content: `# Warning!\nThis report was submitted with an unknown user. Please verify the user and use \`/manage user merge\` if necessary.`,
+				});
+			}
 		} else {
 			// If there is at least one open case, attach to the first open case
 			await globalThis.databaseManager.attachReportToCase(report.getReportId(), openCases[0].getCaseId());
