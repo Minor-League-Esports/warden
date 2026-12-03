@@ -1,6 +1,6 @@
 const log4js = require('log4js');
 const logger = log4js.getLogger('PunishmentExecutor');
-const { logLevel, guildList } = require('../config.json');
+const { logLevel, guildList, leagueOpsRoleId } = require('../config.json');
 logger.level = logLevel;
 
 const { EmbedBuilder, PermissionFlagsBits } = require('discord.js');
@@ -63,8 +63,17 @@ class PunishmentExecutor {
 			}
 
 			// Now execute all punishments
+			const caughtErrors = [];
 			for (const punishment of punishments) {
 				if (punishment.getType() === 'suspension') {
+					await globalThis.leagueOpsChannel.send(
+						[
+							`<@&${leagueOpsRoleId}> MLE Moderation has issued a suspension.`,
+							`User ${subjectUser.getUserName()} (Discord ID ${subjectUser.getDiscordId()}, MLE ID ${subjectUser.getMleId()}) has been suspended for ${punishment.getDuration()} week(s).`,
+							'This suspension should go into effect the Monday following this notice.',
+						].join('\n'),
+					);
+
 					// Warden can't execute suspensions yet
 					continue;
 				}
@@ -74,8 +83,13 @@ class PunishmentExecutor {
 					logger.error(
 						`Error executing punishment ID ${punishment.getPunishmentId()} for user ID ${dbUserId}: ${punishmentError}`,
 					);
-					throw punishmentError;
+					caughtErrors.push(punishmentError);
 				}
+			}
+			if (caughtErrors.length > 0) {
+				throw new Error(
+					`Encountered errors while executing punishments: ${caughtErrors.map((e) => e.message).join('; ')}`,
+				);
 			}
 		} catch (error) {
 			logger.error(`Error executing punishment for user ID ${dbUserId}: ${error}`);

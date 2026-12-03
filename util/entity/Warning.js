@@ -145,7 +145,11 @@ class Warning {
 	 */
 	getPunishmentFriendlyStrings() {
 		if (!this._punishments || this._punishments.length === 0) return 'None';
-		return this._punishments.map((p) => p.getFriendlyString()).join('\n');
+		// Put suspensions at the end due to the note
+		return [...this._punishments]
+			.sort((a, b) => Number(a.getType() === 'suspension') - Number(b.getType() === 'suspension'))
+			.map((p) => p.getFriendlyString())
+			.join('\n');
 	}
 
 	/**
