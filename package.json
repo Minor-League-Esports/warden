@@ -13,17 +13,17 @@
 		"url": "https://github.com/Minor-League-Esports/warden"
 	},
 	"scripts": {
-		"start": "NODE_VERSION=24 node index.js",
-		"dev:start": "NODE_VERSION=24 node --trace-warnings index.js",
+		"start": "NODE_VERSION=26 node index.js",
+		"dev:start": "NODE_VERSION=26 node --trace-warnings index.js",
 		"dev": "yarn install && yarn dev:start",
 		"import:mod-history": "node scripts/importModHistory.js"
 	},
-	"dependencies": {
-		"discord.js": "^14.27.0",
-		"log4js": "^6.9.1",
-		"pg": "^8.23.0"
-	},
 	"engines": {
-		"node": "^24.17.0"
+		"node": "^26.0.0"
+	},
+	"dependencies": {
+		"discord.js": "^14.28.1",
+		"log4js": "^6.9.1",
+		"pg": "^8.23.1"
 	}
 }
